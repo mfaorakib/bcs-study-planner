@@ -51,6 +51,7 @@ label{display:block;font-size:14px;color:var(--mute);margin-bottom:4px}
 details.card summary{cursor:pointer;list-style:none;display:flex;gap:10px;align-items:center;min-height:32px}
 details.card summary::-webkit-details-marker{display:none}
 .tin{display:grid;grid-template-columns:minmax(0,1fr) 70px 70px 56px;gap:6px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
+.tin.n{grid-template-columns:minmax(0,1fr) 96px}
 .tin input{padding:6px;text-align:center}
 .tin b{text-align:right}
 svg{display:block;width:100%}
@@ -63,3 +64,17 @@ nav a.on{color:var(--pri);font-weight:700}
 #toast button{min-height:36px;background:transparent;color:inherit;border-color:currentColor}
 .empty{text-align:center;padding:24px 10px;color:var(--mute)}
 @media (prefers-reduced-motion:no-preference){.bar i{transition:width .3s}}
+
+.day ol{display:none}
+.slot{display:flex;gap:10px;align-items:center;width:100%;min-height:48px;border:0;border-top:1px solid var(--line);border-radius:0;background:transparent;text-align:left;padding:8px 2px}
+.slot:first-child{border-top:0;margin-top:4px}
+.lnk{border:0;background:transparent;color:var(--pri);text-decoration:underline;min-height:32px;padding:0 6px;font-size:14px}
+#sheet{position:fixed;inset:0;z-index:20}
+#sheet[hidden]{display:none}
+#sheetBg{position:absolute;inset:0;background:rgba(0,0,0,.45)}
+#sheetBox{position:absolute;left:0;right:0;bottom:0;max-width:720px;margin:0 auto;max-height:85%;overflow:auto;background:var(--card);border-radius:20px 20px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px))}
+.opt{display:flex;gap:10px;align-items:center;width:100%;margin-bottom:8px;text-align:left;min-height:50px}
+.opt.on{border:2px solid var(--pri);background:var(--good)}
+@media (prefers-reduced-motion:no-preference){#sheetBox{animation:up .2s ease-out}@keyframes up{from{transform:translateY(40px);opacity:0}}}
+
+#toast span{min-width:0}#toast button{white-space:nowrap;flex:none}

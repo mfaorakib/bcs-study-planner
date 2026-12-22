@@ -4,7 +4,7 @@ const KEY = 'bcsPlanner.v1';
 const LV = { weak: 'দুর্বল', mid: 'মাঝারি', good: 'ভালো' };
 const ST = { todo: 'শুরু হয়নি', doing: 'চলছে', done: 'শেষ' };
 const REV = [1, 3, 7, 21];
-const APPVER = '১.০';
+const APPVER = '১.২';
 const DAYS = ['শনি', 'রবি', 'সোম', 'মঙ্গল', 'বুধ', 'বৃহস্পতি'];
 const MON = ['জানু', 'ফেব্রু', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টে', 'অক্টো', 'নভে', 'ডিসে'];
 const PHASES = [['ভিত্তি', 1 / 3, 'গণিত, ইংরেজি গ্রামার ও বাংলা ব্যাকরণে জোর দিন'], ['পুরো সিলেবাস', 1 / 3, 'বাকি সব বিষয় শেষ করুন, সপ্তাহে ১টি টেস্ট'], ['রিভিশন', 1 / 6, 'সব টপিক দ্বিতীয়বার, সপ্তাহে ২টি টেস্ট'], ['ফাইনাল', 1 / 6, 'নতুন কিছু নয়, সপ্তাহে ৩-৪টি টেস্ট']];
@@ -105,6 +105,8 @@ function plan() {
  return { slots, seq };
 }
 const sub = id => S.subjects.find(s => s.id === id);
+const pick = (seq, d, b) => { const o = S.over && S.over[d + ':' + b], x = o && sub(o); return x && x.on ? o : seq[d * S.settings.blocks + b]; };
+const hasOver = () => S.over && Object.keys(S.over).some(k => { const [d, b] = k.split(':'); return +b < S.settings.blocks && sub(S.over[k])?.on; });
 const nextTopic = sid => S.topics.find(t => t.sid === sid && t.status === 'doing') || S.topics.find(t => t.sid === sid && t.status === 'todo');
 const due = t => t.status === 'done' && t.done && t.rev < 4 ? add(t.done, REV[t.rev]) : null;
 const dueToday = () => S.topics.filter(t => { const d = due(t); return d && d <= today(); }).sort((a, b) => due(a) < due(b) ? -1 : 1);
@@ -137,8 +139,8 @@ const target = () => active().reduce((a, s) => a + (+s.target || 0), 0);
 const tag = l => `<span class="tag ${l}">${LV[l]}</span>`;
 function header(v) {
  const d = today(), di = dayIdx(d), done = (S.log[d] || []).length;
- const titles = { today: 'আজকের পড়া', routine: 'সাপ্তাহিক রুটিন', subjects: 'বিষয় ও লেভেল', syllabus: 'সিলেবাস ও রিভিশন', tests: 'মডেল টেস্ট' };
- $('hd').innerHTML = `<h1>${titles[v]}</h1><p>${esc(phase())}</p>` + (v === 'today' ? `<div class="stats">
+ const titles = { setup: 'শুরু করুন', today: 'আজকের পড়া', routine: 'সাপ্তাহিক রুটিন', subjects: 'বিষয় ও লেভেল', syllabus: 'সিলেবাস ও রিভিশন', tests: 'মডেল টেস্ট' };
+ $('hd').innerHTML = `<h1>${titles[v]}</h1><p>${v === 'setup' ? 'এক মিনিটে আপনার রুটিন তৈরি' : esc(phase())}</p>` + (v === 'today' ? `<div class="stats">
   <div><b>${di < 0 ? 'টেস্ট' : bn(done) + '/' + bn(S.settings.blocks)}</b><span>${di < 0 ? 'আজ শুক্রবার' : 'আজ ব্লক শেষ'}</span></div>
   <div><b>${bn(streak())} দিন</b><span>টানা পড়া</span></div>
   <div><b>${bn(Math.round(progress() * 100))}%</b><span>সিলেবাস শেষ</span></div></div>` : '');
@@ -154,14 +156,11 @@ function installCard() {
  if (isIOS) return `<div class="card banner"><h3>আইফোনে ইনস্টল করুন</h3><p class="mute">Safari-তে নিচের শেয়ার বোতাম (চারকোনা বাক্স থেকে তীর) চাপুন, তারপর ‘Add to Home Screen’ বা ‘হোম স্ক্রিনে যোগ করুন’। এরপর হোম স্ক্রিনের আইকন থেকে খুলবেন।</p><button data-a="noinst">বুঝেছি</button></div>`;
  return `<div class="card banner"><h3>অ্যাপ হিসেবে ইনস্টল করুন</h3><p class="mute">Chrome-এর ওপরের ⋮ মেনু চেপে ‘Install app’ বা ‘Add to Home screen’ বাছুন। এরপর হোম স্ক্রিনের আইকন থেকে খুলবেন।</p><button data-a="noinst">বুঝেছি</button></div>`;
 }
-function banners() {
- let h = installCard();
- if (!S.onboarded) h += `<div class="card banner"><h3>শুরু করুন এভাবে</h3><p class="mute">‘বিষয়’ ট্যাবে প্রতিটি বিষয়ে দুর্বল, মাঝারি বা ভালো বাছুন। দুর্বল বিষয়ে রুটিনে বেশি ব্লক আসবে। এখন সব ‘মাঝারি’ ধরা আছে।</p><div class="row"><a class="btn" href="#subjects" style="display:inline-flex;align-items:center;text-decoration:none">লেভেল বাছুন</a><button data-a="onb">বুঝেছি</button></div></div>`;
- const used = S.tests.length || S.topics.some(t => t.status !== 'todo');
- const old = !S.lastBackup || diff(S.lastBackup, today()) >= 7;
- if (used && old) h += `<div class="card banner"><h3>ব্যাকআপ নিন</h3><p class="mute">${S.lastBackup ? `শেষ ব্যাকআপ ${nice(S.lastBackup)}।` : 'এখনো ব্যাকআপ নেওয়া হয়নি।'} ফোন বদলালে বা ব্রাউজারের ডেটা মুছলে ব্যাকআপ ফাইল দিয়েই সব ফেরত আনা যাবে।</p><div class="row"><button class="pri" data-a="share">ব্যাকআপ সেভ করুন</button></div></div>`;
- return h;
+function backupCard() {
+ const used = S.tests.length || S.topics.some(t => t.status !== 'todo'), old = !S.lastBackup || diff(S.lastBackup, today()) >= 7;
+ return used && old ? `<div class="card banner"><h3>ব্যাকআপ নিন</h3><p class="mute">${S.lastBackup ? `শেষ ব্যাকআপ ${nice(S.lastBackup)}।` : 'এখনো ব্যাকআপ নেওয়া হয়নি।'} ফোন বদলালে বা ব্রাউজারের ডেটা মুছলে ব্যাকআপ ফাইল দিয়েই সব ফেরত আনা যাবে।</p><div class="row"><button class="pri" data-a="share">ব্যাকআপ সেভ করুন</button></div></div>` : '';
 }
+function banners() { return installCard() || backupCard(); }
 function vToday() {
  const d = today(), di = dayIdx(d), { seq } = plan(), B = S.settings.blocks, log = S.log[d] || [];
  let h = banners();
@@ -171,13 +170,14 @@ function vToday() {
   h += `<h2>${DAYS[di]}বারের ব্লক</h2>`;
   if (!seq.length) h += `<div class="card empty">কোনো বিষয় চালু নেই। ‘বিষয়’ ট্যাবে চালু করুন।</div>`;
   for (let b = 0; b < B && seq.length; b++) {
-   const s = sub(seq[di * B + b]), t = nextTopic(s.id), ok = log.includes(b);
+   const s = sub(pick(seq, di, b)), t = nextTopic(s.id), ok = log.includes(b);
    h += `<div class="card block ${ok ? 'done' : ''}"><div class="t">ব্লক ${bn(b + 1)}<br>${esc(S.settings.times[b])}</div>
-   <div><h3>${esc(s.name)}</h3><div class="mute">${tag(level(s))} ${t ? 'পরের টপিক: ' + esc(t.name) : 'সব টপিক শেষ, রিভিশন করুন'}</div>
-   ${t && !ok ? `<button data-a="tdone" data-id="${t.id}" style="margin-top:6px;min-height:36px;font-size:14px">টপিক শেষ</button>` : ''}</div>
-   <button class="${ok ? 'ok' : 'pri'}" data-a="blk" data-b="${b}" aria-pressed="${ok}">${ok ? 'হয়েছে' : 'শেষ'}</button></div>`;
+   <div><h3>${esc(s.name)}</h3><div class="mute">${tag(level(s))} ${t ? 'পরের টপিক: ' + esc(t.name) : 'সব টপিক শেষ, রিভিশন করুন'} ${ok ? '' : `<button class="lnk" data-a="pick" data-d="${di}" data-b="${b}">বিষয় বদলান</button>`}</div>
+   </div>
+   <button class="${ok ? 'ok' : 'pri'}" data-a="blk" data-b="${b}" data-sid="${s.id}" aria-pressed="${ok}">${ok ? 'হয়েছে' : 'শেষ'}</button></div>`;
   }
  }
+ if (di >= 0 && seq.length && log.filter(i => i < B).length >= B) h += `<div class="card banner"><h3>আজকের সব ব্লক শেষ</h3><p class="mute" style="margin:4px 0 0">রাতে আজকের পড়া থেকে ৫০টি MCQ দিন আর ভুলগুলো খাতায় লিখুন।</p></div>`;
  const due = dueToday();
  h += `<h2>আজ রিভিশন (${bn(due.length)})</h2>`;
  h += due.length ? `<div class="card">${due.map(t => `<div class="topic"><div><b>${esc(t.name)}</b><div class="mute">${esc(sub(t.sid)?.name)} · রিভিশন ${bn(t.rev + 1)}/৪</div></div><button class="ok" data-a="rev" data-id="${t.id}">রিভিশন হলো</button></div>`).join('')}</div>`
@@ -185,39 +185,48 @@ function vToday() {
  h += `<p class="mute">রাত: আজকের পড়া থেকে ৫০টি MCQ দিন, ভুলগুলো খাতায় লিখুন।</p>`;
  return h;
 }
+function vSetup() {
+ const st = S.settings;
+ return `<p class="mute">প্রতিটি বিষয়ে নিজের অবস্থা বাছুন। দুর্বল বিষয়ে রুটিনে বেশি সময় আসবে। সব পরে যেকোনো সময় বদলানো যাবে।</p>
+ ${S.subjects.filter(s => s.on).map(s => `<div class="card"><h3>${esc(s.name)}</h3><div class="seg" role="group" aria-label="লেভেল" style="margin-top:8px">${Object.keys(LV).map(l => `<button data-a="lv" data-id="${s.id}" data-l="${l}" class="${s.level === l ? 'on' : ''}" aria-pressed="${s.level === l}">${LV[l]}</button>`).join('')}</div></div>`).join('')}
+ <div class="card"><label for="sb">দিনে কয়টি ব্লক পড়বেন (প্রতি ব্লক ${bn(st.minutes)} মিনিট)</label><select id="sb" data-f="blocks">${[2, 3, 4, 5, 6].map(n => `<option value="${n}" ${n == st.blocks ? 'selected' : ''}>${bn(n)}</option>`).join('')}</select></div>
+ <button class="pri" data-a="finish" style="width:100%">রুটিন বানান</button>`;
+}
 function vRoutine() {
- const { seq, slots } = plan(), B = S.settings.blocks, m = S.settings.minutes;
- let h = `<p class="mute">‘বিষয়’ ট্যাবে লেভেল বদলালে এই রুটিন নিজে থেকে বদলায়। সপ্তাহে মোট ${num(B * 6 * m / 60)} ঘণ্টা।</p>`;
+ const { seq } = plan(), B = S.settings.blocks, m = S.settings.minutes, cnt = {};
+ let h = `<p class="mute">যেকোনো ব্লকে চাপ দিয়ে নিজের সুবিধামতো বিষয় বসান। লেভেল বদলালে বাকি ব্লক নিজে থেকে সাজবে। সপ্তাহে মোট ${num(B * 6 * m / 60)} ঘণ্টা।</p>`;
  if (!seq.length) return h + `<div class="card empty">কোনো বিষয় চালু নেই।</div>`;
- h += DAYS.map((d, i) => `<div class="card day ${dayIdx(today()) === i ? 'banner' : ''}"><h3>${d}</h3><ol>${Array.from({ length: B }, (_, b) => { const s = sub(seq[i * B + b]); return `<li>${esc(s.name)} ${level(s) === 'weak' ? tag('weak') : ''} <span class="mute">${esc(S.settings.times[b])}</span></li>`; }).join('')}</ol></div>`).join('');
+ h += DAYS.map((d, i) => `<div class="card day ${dayIdx(today()) === i ? 'banner' : ''}"><h3>${d}</h3><div>${Array.from({ length: B }, (_, b) => { const id = pick(seq, i, b), s = sub(id), mine = S.over && S.over[i + ':' + b] === id; cnt[id] = (cnt[id] || 0) + 1; return `<button class="slot" data-a="pick" data-d="${i}" data-b="${b}"><span class="grow">${esc(s.name)} ${level(s) === 'weak' ? tag('weak') : ''}${mine ? ' <span class="tag good">আমার বাছাই</span>' : ''}</span><span class="mute">${esc(S.settings.times[b])}</span><span class="mute">›</span></button>`; }).join('')}</div></div>`).join('');
  h += `<div class="card day"><h3>শুক্র</h3><p class="mute" style="margin:6px 0 0">মডেল টেস্ট, ভুল বিশ্লেষণ, বিশ্রাম</p></div>`;
- h += `<h2>কোন বিষয়ে কত ব্লক</h2><div class="card">${active().map(s => `<div class="row" style="margin:6px 0"><span class="grow">${esc(s.name)} ${tag(level(s))}</span><b>${bn(slots[s.id])} ব্লক</b></div><div class="bar"><i style="width:${slots[s.id] / Math.max(...Object.values(slots)) * 100}%"></i></div>`).join('')}</div>`;
- h += `<details class="card"><summary><h3 class="grow">ব্লকের সময় বদলান</h3><span class="mute">খুলুন</span></summary>${Array.from({ length: B }, (_, b) => `<label for="tm${b}" style="margin-top:10px">ব্লক ${bn(b + 1)}</label><input id="tm${b}" data-f="time" data-b="${b}" value="${esc(S.settings.times[b])}">`).join('')}</details>`;
+ if (hasOver()) h += `<button data-a="resetover" style="width:100%;margin-bottom:10px">আমার বাছাই মুছে অটো রুটিনে ফিরুন</button>`;
+ const mx = Math.max(1, ...Object.values(cnt));
+ h += `<h2>কোন বিষয়ে কত ব্লক</h2><div class="card">${active().map(s => `<div class="row" style="margin:6px 0"><span class="grow">${esc(s.name)} ${tag(level(s))}</span><b>${bn(cnt[s.id] || 0)} ব্লক</b></div><div class="bar"><i style="width:${(cnt[s.id] || 0) / mx * 100}%"></i></div>`).join('')}</div>`;
+ h += `<details class="card" data-sid="tm" ${openSub.has('tm') ? 'open' : ''}><summary><h3 class="grow">ব্লকের সময় বদলান</h3><span class="mute">খুলুন</span></summary>${Array.from({ length: B }, (_, b) => `<label for="tm${b}" style="margin-top:10px">ব্লক ${bn(b + 1)}</label><input id="tm${b}" data-f="time" data-b="${b}" value="${esc(S.settings.times[b])}">`).join('')}</details>`;
  return h;
 }
 function vSubjects() {
  const { slots } = plan(), st = S.settings;
- let h = `<div class="card"><h3>পড়ার সময়</h3><div class="grid2" style="margin-top:10px">
+ const settings = `<details class="card" data-sid="set" ${openSub.has('set') ? 'open' : ''}><summary><h3 class="grow">সময় ও অন্যান্য সেটিং</h3><span class="mute">খুলুন</span></summary><div class="grid2" style="margin-top:10px">
   <div><label for="sb">দিনে কয়টি ব্লক</label><select id="sb" data-f="blocks">${[2, 3, 4, 5, 6].map(n => `<option value="${n}" ${n == st.blocks ? 'selected' : ''}>${bn(n)}</option>`).join('')}</select></div>
   <div><label for="sm">এক ব্লক কত মিনিট</label><input id="sm" type="number" inputmode="numeric" min="20" max="180" data-f="minutes" value="${st.minutes}"></div>
   <div><label for="ss">প্ল্যান শুরুর তারিখ</label><input id="ss" type="date" data-f="start" value="${st.start}"></div>
   <div><label for="so">কত মাসের প্ল্যান</label><input id="so" type="number" inputmode="numeric" min="1" max="24" data-f="months" value="${st.months}"></div></div>
   <label for="src" style="margin-top:10px">লেভেল কোথা থেকে নেবে</label><select id="src" data-f="source"><option value="manual" ${st.source === 'manual' ? 'selected' : ''}>আমি নিজে বাছব</option><option value="test" ${st.source === 'test' ? 'selected' : ''}>মডেল টেস্টের নম্বর দেখে</option></select>
-  <p class="mute" style="margin:6px 0 0">টেস্ট থেকে নিলে শেষ ৩ টেস্টের গড় ${bn(st.th.mid * 100)}%-এর কম হলে দুর্বল, ${bn(st.th.good * 100)}% বা বেশি হলে ভালো। যে বিষয়ে টেস্ট নেই, সেখানে আপনার বাছাই থাকবে।</p></div>`;
- h += `<h2>বিষয়</h2>`;
+  <p class="mute" style="margin:6px 0 0">টেস্ট থেকে নিলে শেষ ৩ টেস্টের গড় ${bn(st.th.mid * 100)}%-এর কম হলে দুর্বল, ${bn(st.th.good * 100)}% বা বেশি হলে ভালো। যে বিষয়ে টেস্ট নেই, সেখানে আপনার বাছাই থাকবে।</p></details>`;
+ let h = `<div class="row" style="margin-bottom:10px"><h2 class="grow" style="margin:0">বিষয়</h2><button class="pri" data-a="addsub">+ নতুন বিষয়</button></div>`;
  h += S.subjects.map(s => {
   const p = testPct(s.id), auto = st.source === 'test' && testLevel(s.id);
   return `<div class="card" style="${s.on ? '' : 'opacity:.6'}"><div class="row"><h3 class="grow">${esc(s.name || 'নতুন বিষয়')}</h3><button data-a="on" data-id="${s.id}" aria-pressed="${s.on}" style="min-height:36px;font-size:14px">${s.on ? 'পড়ছি' : 'বাদ'}</button></div>
   <div class="mute">${bn(s.marks)} নম্বর · টার্গেট ${bn(s.target)} · সপ্তাহে ${bn(slots[s.id] || 0)} ব্লক${p !== null ? ` · টেস্টে গড় ${bn(Math.round(p * 100))}%` : ''}</div>
   ${s.on ? `<div class="seg" role="group" aria-label="লেভেল" style="margin-top:10px">${Object.keys(LV).map(l => `<button data-a="lv" data-id="${s.id}" data-l="${l}" class="${level(s) === l ? 'on' : ''}" aria-pressed="${level(s) === l}">${LV[l]}</button>`).join('')}</div>${auto ? '<p class="mute" style="margin:6px 0 0">এখন টেস্টের নম্বর দেখে লেভেল ঠিক হচ্ছে</p>' : ''}` : ''}
-  <details style="margin-top:8px"><summary class="mute" style="cursor:pointer;min-height:32px">নাম ও নম্বর বদলান</summary><div class="grid2" style="margin-top:8px">
+  <details style="margin-top:8px" data-sid="e${s.id}" ${openSub.has('e' + s.id) ? 'open' : ''}><summary class="mute" style="cursor:pointer;min-height:32px">নাম ও নম্বর বদলান</summary><div class="grid2" style="margin-top:8px">
    <div style="grid-column:1/-1"><label for="n${s.id}">নাম</label><input id="n${s.id}" data-f="sname" data-id="${s.id}" value="${esc(s.name)}"></div>
    <div><label for="m${s.id}">পূর্ণ নম্বর</label><input id="m${s.id}" type="number" inputmode="numeric" data-f="marks" data-id="${s.id}" value="${s.marks}"></div>
    <div><label for="g${s.id}">টার্গেট</label><input id="g${s.id}" type="number" inputmode="numeric" data-f="target" data-id="${s.id}" value="${s.target}"></div></div>
    <button data-a="delsub" data-id="${s.id}" style="margin-top:8px">বিষয়টি মুছুন</button></details></div>`;
  }).join('');
- h += `<button class="pri" data-a="addsub" style="width:100%">নতুন বিষয় যোগ করুন</button>`;
- h += `<details class="card" style="margin-top:14px"><summary><h3 class="grow">লেভেলের গুরুত্ব</h3><span class="mute">খুলুন</span></summary><p class="mute">বেশি গুরুত্ব মানে রুটিনে বেশি ব্লক। এগুলো আমার প্রস্তাবিত মান।</p><div class="grid2">
+ h += settings;
+ h += `<details class="card" style="margin-top:14px" data-sid="wt" ${openSub.has('wt') ? 'open' : ''}><summary><h3 class="grow">লেভেলের গুরুত্ব</h3><span class="mute">খুলুন</span></summary><p class="mute">বেশি গুরুত্ব মানে রুটিনে বেশি ব্লক। এগুলো আমার প্রস্তাবিত মান।</p><div class="grid2">
   ${Object.keys(LV).map(l => `<div><label for="w${l}">${LV[l]}</label><input id="w${l}" type="number" step="0.1" inputmode="decimal" data-f="weight" data-l="${l}" value="${st.weights[l]}"></div>`).join('')}
   <div><label for="thm">মাঝারি শুরু (%)</label><input id="thm" type="number" inputmode="numeric" data-f="th" data-l="mid" value="${Math.round(st.th.mid * 100)}"></div>
   <div><label for="thg">ভালো শুরু (%)</label><input id="thg" type="number" inputmode="numeric" data-f="th" data-l="good" value="${Math.round(st.th.good * 100)}"></div></div></details>`;
@@ -233,14 +242,14 @@ function vSyllabus() {
  const dues = dueToday().length;
  let h = `<div class="row" style="margin-bottom:10px"><div class="grow"><span class="big">${bn(Math.round(progress() * 100))}%</span> <span class="mute">সিলেবাস শেষ</span></div>
   <div class="seg" style="grid-template-columns:repeat(2,minmax(0,1fr));min-width:220px"><button data-a="filt" data-v="all" class="${synFilter === 'all' ? 'on' : ''}" data-l="good">সব</button><button data-a="filt" data-v="due" class="${synFilter === 'due' ? 'on' : ''}" data-l="weak">আজ রিভিশন ${bn(dues)}</button></div></div>
-  <p class="mute">টপিকের অবস্থা বোতামে চাপ দিলে বদলায়: শুরু হয়নি, চলছে, শেষ। ‘শেষ’ করলে ১, ৩, ৭ ও ২১ দিন পর রিভিশন আসবে।</p>`;
+  <p class="mute">টপিক পড়া হলে পাশের বোতামে চাপ দিন, ‘✓ শেষ’ হবে। তখন ১, ৩, ৭ ও ২১ দিন পর রিভিশন আসবে।</p>`;
  h += S.subjects.filter(s => s.on).map(s => {
   let ts = S.topics.filter(t => t.sid === s.id);
   const all = ts.length, dn = ts.filter(t => t.status === 'done').length;
   if (synFilter === 'due') { ts = ts.filter(t => { const d = due(t); return d && d <= today(); }); if (!ts.length) return ''; }
   return `<details class="card" ${synFilter === 'due' || openSub.has(s.id) ? 'open' : ''} data-sid="${s.id}"><summary><div class="grow"><h3>${esc(s.name)}</h3><div class="bar"><i style="width:${all ? dn / all * 100 : 0}%"></i></div></div><span class="mute">${bn(dn)}/${bn(all)}</span></summary>
   ${ts.map(t => { const d = due(t); return `<div class="topic"><div><span>${esc(t.name)}</span>${t.status === 'done' ? `<div class="mute">${t.rev >= 4 ? 'রিভিশন সম্পূর্ণ' : `রিভিশন ${bn(t.rev)}/৪ · পরের: ${d <= today() ? '<b style="color:var(--acc)">আজ</b>' : nice(d)}`}</div>` : ''}</div>
-   <div class="row" style="gap:6px;flex-wrap:nowrap">${d && d <= today() ? `<button class="ok" data-a="rev" data-id="${t.id}" style="font-size:14px">রিভিশন হলো</button>` : ''}<button class="st ${t.status}" data-a="cyc" data-id="${t.id}">${ST[t.status]}</button><button data-a="deltop" data-id="${t.id}" aria-label="টপিক মুছুন" style="padding:8px 10px">×</button></div></div>`; }).join('')}
+   <div class="row" style="gap:6px;flex-wrap:nowrap">${d && d <= today() ? `<button class="ok" data-a="rev" data-id="${t.id}" style="font-size:14px">রিভিশন হলো</button>` : ''}<button class="st ${t.status === 'done' ? 'done' : ''}" data-a="cyc" data-id="${t.id}" aria-pressed="${t.status === 'done'}">${t.status === 'done' ? '✓ শেষ' : 'বাকি'}</button><button data-a="deltop" data-id="${t.id}" aria-label="টপিক মুছুন" style="padding:8px 10px">×</button></div></div>`; }).join('')}
   ${synFilter === 'all' ? `<div class="row" style="margin-top:10px;flex-wrap:nowrap"><input id="nt${s.id}" placeholder="নতুন টপিক" aria-label="নতুন টপিক"><button data-a="addtop" data-id="${s.id}">যোগ</button></div>` : ''}</details>`;
  }).join('');
  if (synFilter === 'due' && !dues) h += `<div class="card empty">আজ কোনো রিভিশন বাকি নেই।</div>`;
@@ -250,11 +259,14 @@ const openSub = new Set();
 function vTests() {
  const tests = [...S.tests].sort((a, b) => a.date < b.date ? -1 : 1), tg = target();
  let h = `<div class="card"><div class="row"><div class="grow"><h3>মোট নম্বর</h3><div class="mute">টার্গেট ${bn(tg)}, ২০০-এর মধ্যে নিট নম্বর</div></div>${tests.length ? `<div class="big">${num(total(tests.at(-1)))}</div>` : ''}</div><svg id="chart" height="190" role="img" aria-label="টেস্টের মোট নম্বরের গ্রাফ"></svg></div>`;
- const act = active(), dr = S.draft || (S.draft = { date: today(), scores: {} });
+ const act = active(), dr = S.draft || (S.draft = { date: today(), scores: {} }), rw = S.testMode === 'rw';
  h += `<h2>নতুন টেস্ট</h2><div class="card"><label for="td">তারিখ</label><input id="td" type="date" data-f="tdate" value="${dr.date}">
-  <p class="mute">প্রতি বিষয়ে কয়টি সঠিক আর কয়টি ভুল হয়েছে লিখুন। ভুলে ০.৫ কাটা হবে, নিট নম্বর নিজে আসবে। যে বিষয় টেস্টে ছিল না, খালি রাখুন।</p>
-  <div class="tin mute" style="border:0"><span>বিষয়</span><span style="text-align:center">সঠিক</span><span style="text-align:center">ভুল</span><span style="text-align:right">নিট</span></div>
-  ${act.map(s => { const x = dr.scores[s.id] || { r: '', w: '' }; return `<div class="tin"><span>${esc(s.name)} <span class="mute">/${bn(s.marks)}</span></span><input id="r${s.id}" type="number" inputmode="numeric" min="0" max="${s.marks}" data-f="sc" data-k="r" data-id="${s.id}" value="${x.r}" aria-label="${esc(s.name)} সঠিক"><input id="x${s.id}" type="number" inputmode="numeric" min="0" max="${s.marks}" data-f="sc" data-k="w" data-id="${s.id}" value="${x.w}" aria-label="${esc(s.name)} ভুল"><b id="nn${s.id}">${x.r !== '' ? num(net(x)) : '–'}</b></div>`; }).join('')}
+  <p class="mute">${rw ? 'প্রতি বিষয়ে কয়টি সঠিক আর কয়টি ভুল লিখুন। ভুলে ০.৫ কাটা হবে, নিট নম্বর নিজে আসবে।' : 'প্রতি বিষয়ে আপনার নিট নম্বর লিখুন (ভুলে ০.৫ কাটার পরের নম্বর)।'} যে বিষয় টেস্টে ছিল না, খালি রাখুন।</p>
+  ${rw ? '<div class="tin mute" style="border:0"><span>বিষয়</span><span style="text-align:center">সঠিক</span><span style="text-align:center">ভুল</span><span style="text-align:right">নিট</span></div>' : ''}
+  ${act.map(s => { const x = dr.scores[s.id] || { r: '', w: '' }, nm = esc(s.name); return rw
+   ? `<div class="tin"><span>${nm} <span class="mute">/${bn(s.marks)}</span></span><input id="r${s.id}" type="number" inputmode="numeric" min="0" max="${s.marks}" data-f="sc" data-k="r" data-id="${s.id}" value="${x.r}" aria-label="${nm} সঠিক"><input id="x${s.id}" type="number" inputmode="numeric" min="0" max="${s.marks}" data-f="sc" data-k="w" data-id="${s.id}" value="${x.w}" aria-label="${nm} ভুল"><b id="nn${s.id}">${x.r !== '' ? num(net(x)) : '–'}</b></div>`
+   : `<div class="tin n"><span>${nm} <span class="mute">/${bn(s.marks)}</span></span><input id="r${s.id}" type="number" inputmode="decimal" step="0.5" min="0" max="${s.marks}" data-f="sc" data-k="n" data-id="${s.id}" value="${x.r !== '' ? net(x) : ''}" aria-label="${nm} নিট নম্বর"></div>`; }).join('')}
+  <button data-a="tmode" style="margin-top:10px;min-height:36px;font-size:14px">${rw ? 'শুধু নিট নম্বর লিখব' : 'সঠিক ও ভুল আলাদা লিখব'}</button>
   <div class="row" style="margin-top:12px"><div class="grow">মোট <b id="dtot">${num(total(dr))}</b></div><span id="derr" class="mute" style="color:var(--acc)"></span><button class="pri" data-a="savetest">টেস্ট সেভ করুন</button></div></div>`;
  h += `<h2>শেষ ৩ টেস্টের গড়</h2><div class="card">${act.map(s => { const p = testPct(s.id), l = testLevel(s.id); return `<div class="row" style="margin:4px 0"><span class="grow">${esc(s.name)}</span>${p === null ? '<span class="mute">টেস্ট নেই</span>' : `<b>${bn(Math.round(p * 100))}%</b> ${tag(l)}`}</div>`; }).join('')}</div>`;
  h += `<h2>আগের টেস্ট (${bn(tests.length)})</h2>` + (tests.length ? `<div class="card">${[...tests].reverse().map(t => { const v = total(t), d = v - tg; return `<div class="topic"><div><b>${nice(t.date)}</b><div class="mute">মোট ${num(v)} · টার্গেট থেকে <span style="color:${d < 0 ? 'var(--acc)' : 'inherit'}">${d >= 0 ? '+' : '−'}${num(Math.abs(d))}</span></div></div><button data-a="deltest" data-id="${t.id}" aria-label="টেস্ট মুছুন">মুছুন</button></div>`; }).join('')}</div>` : `<div class="card empty">এখনো কোনো টেস্ট নেই। প্রতি শুক্রবার একটি টেস্ট দিয়ে নম্বর লিখুন।</div>`);
@@ -279,11 +291,11 @@ function drawChart() {
 const chartRO = new ResizeObserver(drawChart);
 
 // ---------- render ----------
-const VIEWS = { today: vToday, routine: vRoutine, subjects: vSubjects, syllabus: vSyllabus, tests: vTests };
+const VIEWS = { setup: vSetup, today: vToday, routine: vRoutine, subjects: vSubjects, syllabus: vSyllabus, tests: vTests };
 const cur = () => VIEWS[location.hash.slice(1)] ? location.hash.slice(1) : 'today';
 function render(keepScroll) {
  const v = cur(), y = scrollY;
- header(v);
+ header(v); $('nav').style.display = v === 'setup' ? 'none' : '';
  $('view').innerHTML = VIEWS[v]();
  document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('on', a.dataset.v === v));
  if (v === 'tests') { chartRO.disconnect(); chartRO.observe($('chart')); drawChart(); }
@@ -291,10 +303,45 @@ function render(keepScroll) {
 }
 addEventListener('hashchange', () => { render(); scrollTo(0, 0); });
 
+// ---------- bottom sheet ----------
+let sheetCtx = null;
+function openSheet(html) { $('sheetBody').innerHTML = html; $('sheet').hidden = false; document.body.style.overflow = 'hidden'; const f = $('sheetBody').querySelector('input,button'); f && f.focus(); }
+function closeSheet() { $('sheet').hidden = true; document.body.style.overflow = ''; sheetCtx = null; }
+function openPick(d, b) {
+ sheetCtx = { d, b }; const cur = pick(plan().seq, d, b);
+ openSheet(`<h3>${DAYS[d]} · ব্লক ${bn(b + 1)}</h3><p class="mute" style="margin:4px 0 10px">এই ব্লকে কোন বিষয় পড়বেন?</p>
+ ${active().map(s => `<button class="opt ${s.id === cur ? 'on' : ''}" data-set="${s.id}"><span class="grow">${esc(s.name)}</span>${tag(level(s))}</button>`).join('')}
+ <button class="opt" data-set="">অটো রুটিন অনুযায়ী</button><button data-close style="width:100%;margin-top:6px">বন্ধ করুন</button>`);
+}
+function openAdd() {
+ sheetCtx = { add: true };
+ openSheet(`<h3>নতুন বিষয় যোগ করুন</h3><p class="mute" style="margin:4px 0 10px">যেমন: ব্যাংক বা প্রাইমারির জন্য নতুন বিষয়।</p>
+ <label for="ns">বিষয়ের নাম</label><input id="ns" placeholder="যেমন: সাধারণ জ্ঞান" maxlength="60">
+ <label for="nm" style="margin-top:10px">কত নম্বরের প্রশ্ন আসে</label><input id="nm" type="number" inputmode="numeric" value="20" min="1" max="500">
+ <button class="pri" data-addgo style="width:100%;margin-top:14px">যোগ করুন</button><button data-close style="width:100%;margin-top:6px">বন্ধ করুন</button>`);
+}
+$('sheet').addEventListener('click', e => {
+ const t = e.target;
+ if (t.id === 'sheetBg' || t.closest('[data-close]')) return closeSheet();
+ const o = t.closest('[data-set]');
+ if (o && sheetCtx) {
+  const k = sheetCtx.d + ':' + sheetCtx.b, before = snapshot(); S.over = S.over || {};
+  o.dataset.set ? S.over[k] = o.dataset.set : delete S.over[k];
+  closeSheet(); save(); render(true); return toast('রুটিন বদলেছে', () => { S = JSON.parse(before); });
+ }
+ if (t.closest('[data-addgo]')) {
+  const n = $('ns').value.trim(), m = Math.max(1, +$('nm').value || 20);
+  if (!n) { $('ns').focus(); return; }
+  const id = 's' + uid(); S.subjects.push({ id, name: n, marks: m, target: Math.round(m * .6), on: true, level: 'mid' });
+  openSub.add(id); closeSheet(); save(); location.hash = '#syllabus'; render(); toast(`‘${n}’ যোগ হয়েছে। নিচে টপিক যোগ করুন`);
+ }
+});
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('sheet').hidden) closeSheet(); if (e.key === 'Enter' && e.target.id === 'ns') $('sheet').querySelector('[data-addgo]').click(); });
+
 // ---------- toast with undo ----------
 let undoFn = null, tTimer;
-function toast(msg, undo) {
- $('tmsg').textContent = msg; undoFn = undo || null;
+function toast(msg, undo, label) {
+ $('tmsg').textContent = msg; undoFn = undo || null; $('tbtn').textContent = label || 'ফিরিয়ে আনুন';
  $('tbtn').style.display = undo ? '' : 'none'; $('toast').style.display = 'flex';
  clearTimeout(tTimer); tTimer = setTimeout(() => { $('toast').style.display = 'none'; undoFn = null; }, 6000);
 }
@@ -333,18 +380,29 @@ $('view').addEventListener('click', e => {
  const b = e.target.closest('[data-a]'); if (!b) return;
  const a = b.dataset.a, id = b.dataset.id, d = today();
  const T = () => S.topics.find(t => t.id === id), U = () => sub(id);
- if (a === 'blk') { const l = S.log[d] || (S.log[d] = []), i = +b.dataset.b; l.includes(i) ? l.splice(l.indexOf(i), 1) : l.push(i); }
+ if (a === 'blk') {
+  const l = S.log[d] || (S.log[d] = []), i = +b.dataset.b;
+  if (l.includes(i)) l.splice(l.indexOf(i), 1);
+  else {
+   l.push(i); const t = nextTopic(b.dataset.sid);
+   if (t) { if (t.status === 'todo') t.status = 'doing'; save(); render(true); const tid = t.id; return toast(`‘${t.name}’ কি পুরো শেষ?`, () => { const x = S.topics.find(q => q.id === tid); if (x) Object.assign(x, { status: 'done', done: d, rev: 0 }); }, 'হ্যাঁ, শেষ'); }
+  }
+ }
  else if (a === 'tdone') { const t = T(); return undoable(`‘${t.name}’ শেষ, ১ দিন পর রিভিশন আসবে`, () => Object.assign(t, { status: 'done', done: d, rev: 0 })); }
  else if (a === 'rev') { const t = T(); return undoable(`রিভিশন ${t.rev + 1} হয়েছে`, () => t.rev++); }
- else if (a === 'cyc') { const t = T(); t.status = { todo: 'doing', doing: 'done', done: 'todo' }[t.status]; if (t.status === 'done') { t.done = d; t.rev = 0; } if (t.status === 'todo') { t.done = null; t.rev = 0; } }
+ else if (a === 'cyc') { const t = T(); t.status = t.status === 'done' ? 'todo' : 'done'; t.done = t.status === 'done' ? d : null; t.rev = 0; }
  else if (a === 'deltop') { const t = T(); return undoable(`‘${t.name}’ মুছে গেছে`, () => S.topics.splice(S.topics.indexOf(t), 1)); }
  else if (a === 'addtop') { const inp = $('nt' + id), n = inp.value.trim(); if (!n) return inp.focus(); S.topics.push({ id: uid(), sid: id, name: n, status: 'todo', done: null, rev: 0 }); openSub.add(id); }
  else if (a === 'filt') synFilter = b.dataset.v;
- else if (a === 'lv') { if (S.settings.source === 'test' && testLevel(id)) return toast('এখন টেস্ট থেকে লেভেল নিচ্ছে। নিজে বাছতে ওপরে ‘আমি নিজে বাছব’ দিন'); U().level = b.dataset.l; S.onboarded = true; }
+ else if (a === 'lv') { if (S.settings.source === 'test' && testLevel(id)) return toast('এখন টেস্ট থেকে লেভেল নিচ্ছে। নিজে বাছতে ওপরে ‘আমি নিজে বাছব’ দিন'); U().level = b.dataset.l; }
  else if (a === 'on') U().on = !U().on;
- else if (a === 'addsub') { const nid = 's' + uid(); S.subjects.push({ id: nid, name: 'নতুন বিষয়', marks: 20, target: 12, on: true, level: 'mid' }); save(); render(true); const el = $('n' + nid); el.closest('details').open = true; el.select(); el.focus(); return; }
+ else if (a === 'addsub') return openAdd();
+ else if (a === 'pick') return openPick(+b.dataset.d, +b.dataset.b);
+ else if (a === 'resetover') { return undoable('অটো রুটিনে ফিরেছে', () => { S.over = {}; }); }
  else if (a === 'delsub') { const s = U(); return undoable(`‘${s.name}’ মুছে গেছে`, () => { S.subjects.splice(S.subjects.indexOf(s), 1); S.topics = S.topics.filter(t => t.sid !== s.id); }); }
  else if (a === 'onb') S.onboarded = true;
+ else if (a === 'finish') { S.onboarded = true; save(); location.hash = '#today'; return; }
+ else if (a === 'tmode') S.testMode = S.testMode === 'rw' ? 'net' : 'rw';
  else if (a === 'install') { installEvt?.prompt(); installEvt?.userChoice.finally(() => { installEvt = null; render(true); }); return; }
  else if (a === 'noinst') S.hideInstall = true;
  else if (a === 'showinst') { S.hideInstall = false; save(); location.hash = '#today'; return; }
@@ -386,13 +444,14 @@ $('view').addEventListener('input', e => {
  if (f === 'tdate') S.draft.date = el.value;
  else if (f === 'sc') {
   const x = S.draft.scores[el.dataset.id] || (S.draft.scores[el.dataset.id] = { r: '', w: '' });
-  x[el.dataset.k] = el.value;
-  $('nn' + el.dataset.id).textContent = x.r !== '' || x.w !== '' ? num(net(x)) : '–';
+  if (el.dataset.k === 'n') { x.r = el.value; x.w = ''; } else x[el.dataset.k] = el.value;
+  const nn = $('nn' + el.dataset.id); if (nn) nn.textContent = x.r !== '' || x.w !== '' ? num(net(x)) : '–';
   $('dtot').textContent = num(total(S.draft)); $('derr').textContent = '';
  } else return;
  save();
 });
 
+if (!S.onboarded) location.replace('#setup');
 render();
 askPersist().then(() => { if (cur() === 'subjects') render(true); });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
