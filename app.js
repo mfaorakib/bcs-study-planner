@@ -4,7 +4,7 @@ const KEY = 'bcsPlanner.v1';
 const LV = { weak: 'দুর্বল', mid: 'মাঝারি', good: 'ভালো' };
 const ST = { todo: 'শুরু হয়নি', doing: 'চলছে', done: 'শেষ' };
 const REV = [1, 3, 7, 21];
-const APPVER = '১.২';
+const APPVER = '১.৩';
 const DAYS = ['শনি', 'রবি', 'সোম', 'মঙ্গল', 'বুধ', 'বৃহস্পতি'];
 const MON = ['জানু', 'ফেব্রু', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টে', 'অক্টো', 'নভে', 'ডিসে'];
 const PHASES = [['ভিত্তি', 1 / 3, 'গণিত, ইংরেজি গ্রামার ও বাংলা ব্যাকরণে জোর দিন'], ['পুরো সিলেবাস', 1 / 3, 'বাকি সব বিষয় শেষ করুন, সপ্তাহে ১টি টেস্ট'], ['রিভিশন', 1 / 6, 'সব টপিক দ্বিতীয়বার, সপ্তাহে ২টি টেস্ট'], ['ফাইনাল', 1 / 6, 'নতুন কিছু নয়, সপ্তাহে ৩-৪টি টেস্ট']];
@@ -110,10 +110,19 @@ const hasOver = () => S.over && Object.keys(S.over).some(k => { const [d, b] = k
 const nextTopic = sid => S.topics.find(t => t.sid === sid && t.status === 'doing') || S.topics.find(t => t.sid === sid && t.status === 'todo');
 const due = t => t.status === 'done' && t.done && t.rev < 4 ? add(t.done, REV[t.rev]) : null;
 const dueToday = () => S.topics.filter(t => { const d = due(t); return d && d <= today(); }).sort((a, b) => due(a) < due(b) ? -1 : 1);
+const frac = t => t.subs && t.subs.length ? t.subs.filter(x => x.done).length / t.subs.length : (t.status === 'done' ? 1 : 0);
 function progress(sid) {
  const ts = S.topics.filter(t => !sid || t.sid === sid);
- return ts.length ? ts.filter(t => t.status === 'done').length / ts.length : 0;
+ return ts.length ? ts.reduce((a, t) => a + frac(t), 0) / ts.length : 0;
 }
+function sync(t) {
+ if (!t.subs || !t.subs.length) return;
+ const n = t.subs.filter(x => x.done).length;
+ if (n === t.subs.length) { if (t.status !== 'done') { t.status = 'done'; t.done = today(); t.rev = 0; } }
+ else if (t.status === 'done') { t.status = 'doing'; t.done = null; t.rev = 0; }
+ else t.status = n ? 'doing' : 'todo';
+}
+const subLine = t => { if (!t || !t.subs || !t.subs.length) return ''; const n = t.subs.filter(x => x.done).length, f = t.subs.find(x => !x.done); return f ? ` · এখন: ${esc(f.name)} (${bn(n)}/${bn(t.subs.length)})` : ''; };
 function streak() {
  let d = today(), n = 0;
  const act = x => (S.log[x] || []).length || S.tests.some(t => t.date === x);
@@ -172,7 +181,7 @@ function vToday() {
   for (let b = 0; b < B && seq.length; b++) {
    const s = sub(pick(seq, di, b)), t = nextTopic(s.id), ok = log.includes(b);
    h += `<div class="card block ${ok ? 'done' : ''}"><div class="t">ব্লক ${bn(b + 1)}<br>${esc(S.settings.times[b])}</div>
-   <div><h3>${esc(s.name)}</h3><div class="mute">${tag(level(s))} ${t ? 'পরের টপিক: ' + esc(t.name) : 'সব টপিক শেষ, রিভিশন করুন'} ${ok ? '' : `<button class="lnk" data-a="pick" data-d="${di}" data-b="${b}">বিষয় বদলান</button>`}</div>
+   <div><h3>${esc(s.name)}</h3><div class="mute">${tag(level(s))} ${t ? 'পরের টপিক: ' + esc(t.name) + subLine(t) : 'সব টপিক শেষ, রিভিশন করুন'} ${ok ? '' : `<button class="lnk" data-a="pick" data-d="${di}" data-b="${b}">বিষয় বদলান</button>`}</div>
    </div>
    <button class="${ok ? 'ok' : 'pri'}" data-a="blk" data-b="${b}" data-sid="${s.id}" aria-pressed="${ok}">${ok ? 'হয়েছে' : 'শেষ'}</button></div>`;
   }
@@ -242,13 +251,16 @@ function vSyllabus() {
  const dues = dueToday().length;
  let h = `<div class="row" style="margin-bottom:10px"><div class="grow"><span class="big">${bn(Math.round(progress() * 100))}%</span> <span class="mute">সিলেবাস শেষ</span></div>
   <div class="seg" style="grid-template-columns:repeat(2,minmax(0,1fr));min-width:220px"><button data-a="filt" data-v="all" class="${synFilter === 'all' ? 'on' : ''}" data-l="good">সব</button><button data-a="filt" data-v="due" class="${synFilter === 'due' ? 'on' : ''}" data-l="weak">আজ রিভিশন ${bn(dues)}</button></div></div>
-  <p class="mute">টপিক পড়া হলে পাশের বোতামে চাপ দিন, ‘✓ শেষ’ হবে। তখন ১, ৩, ৭ ও ২১ দিন পর রিভিশন আসবে।</p>`;
+  <p class="mute">টপিক পড়া হলে পাশের বোতামে চাপ দিন, ‘✓ শেষ’ হবে। বড় টপিক ভেঙে পড়তে চাইলে নিচের ‘সাব-টপিক’ খুলে ছোট ছোট অংশ যোগ করুন, প্রগ্রেস সেই অনুযায়ী বাড়বে। তখন ১, ৩, ৭ ও ২১ দিন পর রিভিশন আসবে।</p>`;
  h += S.subjects.filter(s => s.on).map(s => {
   let ts = S.topics.filter(t => t.sid === s.id);
   const all = ts.length, dn = ts.filter(t => t.status === 'done').length;
   if (synFilter === 'due') { ts = ts.filter(t => { const d = due(t); return d && d <= today(); }); if (!ts.length) return ''; }
-  return `<details class="card" ${synFilter === 'due' || openSub.has(s.id) ? 'open' : ''} data-sid="${s.id}"><summary><div class="grow"><h3>${esc(s.name)}</h3><div class="bar"><i style="width:${all ? dn / all * 100 : 0}%"></i></div></div><span class="mute">${bn(dn)}/${bn(all)}</span></summary>
+  return `<details class="card" ${synFilter === 'due' || openSub.has(s.id) ? 'open' : ''} data-sid="${s.id}"><summary><div class="grow"><h3>${esc(s.name)}</h3><div class="bar"><i style="width:${progress(s.id) * 100}%"></i></div></div><span class="mute">${bn(Math.round(progress(s.id) * 100))}% · ${bn(dn)}/${bn(all)}</span></summary>
   ${ts.map(t => { const d = due(t); return `<div class="topic"><div><span>${esc(t.name)}</span>${t.status === 'done' ? `<div class="mute">${t.rev >= 4 ? 'রিভিশন সম্পূর্ণ' : `রিভিশন ${bn(t.rev)}/৪ · পরের: ${d <= today() ? '<b style="color:var(--acc)">আজ</b>' : nice(d)}`}</div>` : ''}</div>
+   <details class="subs" data-sid="t${t.id}" ${openSub.has('t' + t.id) ? 'open' : ''}><summary class="mute">${t.subs && t.subs.length ? `সাব-টপিক ${bn(t.subs.filter(x => x.done).length)}/${bn(t.subs.length)}` : 'সাব-টপিক যোগ করুন'}</summary>
+   ${(t.subs || []).map(x => `<div class="sub"><label class="grow"><input type="checkbox" data-f="subchk" data-t="${t.id}" data-id="${x.id}" ${x.done ? 'checked' : ''}><span>${esc(x.name)}</span></label><button data-a="delsubtopic" data-id="${t.id}" data-sid="${x.id}" aria-label="সাব-টপিক মুছুন" style="min-height:36px;padding:4px 10px">×</button></div>`).join('')}
+   <div class="row" style="flex-wrap:nowrap;margin-top:6px"><input id="ns${t.id}" placeholder="নাম (কমা দিয়ে একাধিক)" aria-label="নতুন সাব-টপিক"><button data-a="addsubtopic" data-id="${t.id}">যোগ</button></div></details>
    <div class="row" style="gap:6px;flex-wrap:nowrap">${d && d <= today() ? `<button class="ok" data-a="rev" data-id="${t.id}" style="font-size:14px">রিভিশন হলো</button>` : ''}<button class="st ${t.status === 'done' ? 'done' : ''}" data-a="cyc" data-id="${t.id}" aria-pressed="${t.status === 'done'}">${t.status === 'done' ? '✓ শেষ' : 'বাকি'}</button><button data-a="deltop" data-id="${t.id}" aria-label="টপিক মুছুন" style="padding:8px 10px">×</button></div></div>`; }).join('')}
   ${synFilter === 'all' ? `<div class="row" style="margin-top:10px;flex-wrap:nowrap"><input id="nt${s.id}" placeholder="নতুন টপিক" aria-label="নতুন টপিক"><button data-a="addtop" data-id="${s.id}">যোগ</button></div>` : ''}</details>`;
  }).join('');
@@ -390,7 +402,13 @@ $('view').addEventListener('click', e => {
  }
  else if (a === 'tdone') { const t = T(); return undoable(`‘${t.name}’ শেষ, ১ দিন পর রিভিশন আসবে`, () => Object.assign(t, { status: 'done', done: d, rev: 0 })); }
  else if (a === 'rev') { const t = T(); return undoable(`রিভিশন ${t.rev + 1} হয়েছে`, () => t.rev++); }
- else if (a === 'cyc') { const t = T(); t.status = t.status === 'done' ? 'todo' : 'done'; t.done = t.status === 'done' ? d : null; t.rev = 0; }
+ else if (a === 'cyc') { const t = T(); t.status = t.status === 'done' ? 'todo' : 'done'; t.done = t.status === 'done' ? d : null; t.rev = 0; (t.subs || []).forEach(x => x.done = t.status === 'done'); }
+ else if (a === 'addsubtopic') {
+  const t = T(), inp = $('ns' + id), names = inp.value.split(/[,،\n]/).map(x => x.trim()).filter(Boolean);
+  if (!names.length) return inp.focus();
+  t.subs = t.subs || []; names.forEach(n => t.subs.push({ id: uid(), name: n, done: t.status === 'done' })); openSub.add('t' + id);
+ }
+ else if (a === 'delsubtopic') { const t = T(), x = t.subs.find(q => q.id === b.dataset.sid); return undoable(`‘${x.name}’ মুছে গেছে`, () => { t.subs.splice(t.subs.indexOf(x), 1); sync(t); }); }
  else if (a === 'deltop') { const t = T(); return undoable(`‘${t.name}’ মুছে গেছে`, () => S.topics.splice(S.topics.indexOf(t), 1)); }
  else if (a === 'addtop') { const inp = $('nt' + id), n = inp.value.trim(); if (!n) return inp.focus(); S.topics.push({ id: uid(), sid: id, name: n, status: 'todo', done: null, rev: 0 }); openSub.add(id); }
  else if (a === 'filt') synFilter = b.dataset.v;
@@ -435,6 +453,7 @@ $('view').addEventListener('change', e => {
  else if (f === 'sname') sub(el.dataset.id).name = el.value.trim() || 'নতুন বিষয়';
  else if (f === 'marks' && n > 0) sub(el.dataset.id).marks = n;
  else if (f === 'target' && n >= 0) sub(el.dataset.id).target = n;
+ else if (f === 'subchk') { const t = S.topics.find(q => q.id === el.dataset.t), x = t && t.subs.find(q => q.id === el.dataset.id); if (!x) return; x.done = el.checked; sync(t); }
  else if (f === 'sc' || f === 'tdate') return;
  else return render(true);
  save(); render(true);
