@@ -4,7 +4,7 @@ const KEY = 'bcsPlanner.v1';
 const LV = { weak: 'দুর্বল', mid: 'মাঝারি', good: 'ভালো' };
 const ST = { todo: 'শুরু হয়নি', doing: 'চলছে', done: 'শেষ' };
 const REV = [1, 3, 7, 21];
-const APPVER = '১.৭';
+const APPVER = '১.৮';
 const DAYS = ['শনি', 'রবি', 'সোম', 'মঙ্গল', 'বুধ', 'বৃহস্পতি'];
 const MON = ['জানু', 'ফেব্রু', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টে', 'অক্টো', 'নভে', 'ডিসে'];
 const PHASES = [['ভিত্তি', 1 / 3, 'গণিত, ইংরেজি গ্রামার ও বাংলা ব্যাকরণে জোর দিন'], ['পুরো সিলেবাস', 1 / 3, 'বাকি সব বিষয় শেষ করুন, সপ্তাহে ১টি টেস্ট'], ['রিভিশন', 1 / 6, 'সব টপিক দ্বিতীয়বার, সপ্তাহে ২টি টেস্ট'], ['ফাইনাল', 1 / 6, 'নতুন কিছু নয়, সপ্তাহে ৩-৪টি টেস্ট']];
@@ -174,13 +174,21 @@ function header(v) {
 let installEvt = null;
 const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; if (cur() === 'today') render(true); });
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; if (cur() === 'today' || cur() === 'setup') render(true); });
 addEventListener('appinstalled', () => { installEvt = null; toast('অ্যাপ ইনস্টল হয়েছে, হোম স্ক্রিন থেকে খুলুন'); render(true); });
+const UA = navigator.userAgent, inApp = /FBAN|FBAV|FB_IAB|Instagram|Messenger|Line\/|MicroMessenger|Snapchat|TikTok/i.test(UA);
+const iosSafari = isIOS && !/CriOS|FxiOS|EdgiOS|OPiOS|GSA\//.test(UA) && !inApp;
+let alreadyInstalled = false;
+navigator.getInstalledRelatedApps?.().then(r => { if (r && r.length) { alreadyInstalled = true; render(true); } }).catch(() => {});
 function installCard() {
  if (standalone() || S.hideInstall) return '';
- if (installEvt) return `<div class="card banner"><h3>অ্যাপ হিসেবে ইনস্টল করুন</h3><p class="mute">হোম স্ক্রিনে আইকন বসবে, ব্রাউজার ছাড়াই খুলবে, ইন্টারনেট ছাড়াও চলবে।</p><div class="row"><button class="pri" data-a="install">ইনস্টল করুন</button><button data-a="noinst">পরে</button></div></div>`;
- if (isIOS) return `<div class="card banner"><h3>আইফোনে ইনস্টল করুন</h3><p class="mute">Safari-তে নিচের শেয়ার বোতাম (চারকোনা বাক্স থেকে তীর) চাপুন, তারপর ‘Add to Home Screen’ বা ‘হোম স্ক্রিনে যোগ করুন’। এরপর হোম স্ক্রিনের আইকন থেকে খুলবেন।</p><button data-a="noinst">বুঝেছি</button></div>`;
- return `<div class="card banner"><h3>অ্যাপ হিসেবে ইনস্টল করুন</h3><p class="mute">Chrome-এর ওপরের ⋮ মেনু চেপে ‘Install app’ বা ‘Add to Home screen’ বাছুন। এরপর হোম স্ক্রিনের আইকন থেকে খুলবেন।</p><button data-a="noinst">বুঝেছি</button></div>`;
+ const hdr = t => `<h3>📲 ${t}</h3>`, later = `<button data-a="noinst">পরে</button>`;
+ if (alreadyInstalled) return `<div class="card banner">${hdr('অ্যাপ ইনস্টল করা আছে')}<p class="mute">হোম স্ক্রিনের বা অ্যাপ তালিকার ‘বিসিএস প্ল্যানার’ আইকন থেকে খুললে আপনার আগের সব ডেটা সেখানেই পাবেন।</p><button data-a="noinst">বুঝেছি</button></div>`;
+ if (inApp) return `<div class="card banner inst">${hdr('আগে সাধারণ ব্রাউজারে খুলুন')}<p>এই অ্যাপের ভেতরের ব্রাউজারে ইনস্টল হবে না। ওপরের বা নিচের <b>⋮</b> বা <b>···</b> মেনু চেপে <b>‘Chrome-এ খুলুন’</b> (আইফোনে ‘Safari-তে খুলুন’) বাছুন। অথবা লিংকটি কপি করে নিজের ব্রাউজারে দিন।</p><div class="row"><button class="pri" data-a="copylink">লিংক কপি করুন</button>${later}</div></div>`;
+ if (installEvt) return `<div class="card banner inst">${hdr('ফোনে অ্যাপ হিসেবে ইনস্টল করুন')}<p>এক চাপে হোম স্ক্রিনে আইকন বসবে। ব্রাউজার ছাড়াই খুলবে, ইন্টারনেট ছাড়াও চলবে, কোনো প্লে স্টোর লাগবে না।</p><div class="row"><button class="pri big" data-a="install">এখনই ইনস্টল করুন</button></div><div class="row" style="margin-top:6px">${later}</div></div>`;
+ if (isIOS && !iosSafari) return `<div class="card banner inst">${hdr('আইফোনে Safari-তে খুলুন')}<p>আইফোনে শুধু <b>Safari</b> থেকে ইনস্টল করা যায়। লিংকটি কপি করে Safari-তে খুলুন।</p><div class="row"><button class="pri" data-a="copylink">লিংক কপি করুন</button>${later}</div></div>`;
+ if (isIOS) return `<div class="card banner inst">${hdr('আইফোনে ইনস্টল করুন')}<ol class="steps"><li>নিচের মেনুর <b>শেয়ার</b> বোতাম চাপুন (বাক্স থেকে ওপরে তীর)</li><li>নিচে নামিয়ে <b>‘Add to Home Screen’</b> (হোম স্ক্রিনে যোগ করুন) চাপুন</li><li>ডানে ওপরে <b>‘Add’</b> চাপুন</li><li>এরপর <b>হোম স্ক্রিনের আইকন</b> থেকে খুলে সেটআপ করুন</li></ol>${later}</div>`;
+ return `<div class="card banner inst">${hdr('ফোনে অ্যাপ হিসেবে ইনস্টল করুন')}<ol class="steps"><li>Chrome-এর ওপরের ডানের <b>⋮</b> মেনু চাপুন</li><li><b>‘Install app’</b> বা <b>‘Add to Home screen’</b> চাপুন</li><li>‘Install’ চাপুন। হোম স্ক্রিনে আইকন বসবে</li></ol>${later}</div>`;
 }
 const BK_DAYS = 3;
 function backupCard() {
@@ -216,7 +224,7 @@ function vToday() {
 }
 function vSetup() {
  const st = S.settings;
- return `<div class="card banner"><h3>আগে ব্যাকআপ নিয়েছিলেন?</h3><p class="mute">রিইনস্টল বা নতুন ফোনে এসে থাকলে ব্যাকআপ ফাইলটি দিন, আগের সব ডেটা ফিরে আসবে।</p><button class="pri" data-a="imp">ব্যাকআপ ফাইল থেকে ফেরত আনুন</button></div>
+ return installCard() + `<div class="card banner"><h3>আগে ব্যাকআপ নিয়েছিলেন?</h3><p class="mute">রিইনস্টল বা নতুন ফোনে এসে থাকলে ব্যাকআপ ফাইলটি দিন, আগের সব ডেটা ফিরে আসবে।</p><button class="pri" data-a="imp">ব্যাকআপ ফাইল থেকে ফেরত আনুন</button></div>
  <p class="mute">নতুন হলে নিচে প্রতিটি বিষয়ে নিজের অবস্থা বাছুন। দুর্বল বিষয়ে রুটিনে বেশি সময় আসবে। সব পরে যেকোনো সময় বদলানো যাবে।</p>
  ${S.subjects.filter(s => s.on).map(s => `<div class="card"><h3>${esc(s.name)}</h3><div class="seg" role="group" aria-label="লেভেল" style="margin-top:8px">${Object.keys(LV).map(l => `<button data-a="lv" data-id="${s.id}" data-l="${l}" class="${s.level === l ? 'on' : ''}" aria-pressed="${s.level === l}">${LV[l]}</button>`).join('')}</div></div>`).join('')}
  <div class="card"><label for="sb">দিনে কয়টি ব্লক পড়বেন (প্রতি ব্লক ${bn(st.minutes)} মিনিট)</label><select id="sb" data-f="blocks">${[2, 3, 4, 5, 6].map(n => `<option value="${n}" ${n == st.blocks ? 'selected' : ''}>${bn(n)}</option>`).join('')}</select></div>
@@ -453,6 +461,7 @@ $('view').addEventListener('click', e => {
  else if (a === 'tmode') S.testMode = S.testMode === 'rw' ? 'net' : 'rw';
  else if (a === 'install') { installEvt?.prompt(); installEvt?.userChoice.finally(() => { installEvt = null; render(true); }); return; }
  else if (a === 'noinst') S.hideInstall = true;
+ else if (a === 'copylink') { const u = location.origin + location.pathname; (navigator.clipboard?.writeText(u) || Promise.reject()).then(() => toast('লিংক কপি হয়েছে'), () => prompt('লিংকটি কপি করুন', u)); return; }
  else if (a === 'showinst') { S.hideInstall = false; save(); location.hash = '#today'; return; }
  else if (a === 'share') return share();
  else if (a === 'dl') return download();
