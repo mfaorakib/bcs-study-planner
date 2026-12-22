@@ -4,7 +4,7 @@ const KEY = 'bcsPlanner.v1';
 const LV = { weak: 'দুর্বল', mid: 'মাঝারি', good: 'ভালো' };
 const ST = { todo: 'শুরু হয়নি', doing: 'চলছে', done: 'শেষ' };
 const REV = [1, 3, 7, 21];
-const APPVER = '১.৫';
+const APPVER = '১.৬';
 const DAYS = ['শনি', 'রবি', 'সোম', 'মঙ্গল', 'বুধ', 'বৃহস্পতি'];
 const MON = ['জানু', 'ফেব্রু', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টে', 'অক্টো', 'নভে', 'ডিসে'];
 const PHASES = [['ভিত্তি', 1 / 3, 'গণিত, ইংরেজি গ্রামার ও বাংলা ব্যাকরণে জোর দিন'], ['পুরো সিলেবাস', 1 / 3, 'বাকি সব বিষয় শেষ করুন, সপ্তাহে ১টি টেস্ট'], ['রিভিশন', 1 / 6, 'সব টপিক দ্বিতীয়বার, সপ্তাহে ২টি টেস্ট'], ['ফাইনাল', 1 / 6, 'নতুন কিছু নয়, সপ্তাহে ৩-৪টি টেস্ট']];
@@ -182,11 +182,14 @@ function installCard() {
  if (isIOS) return `<div class="card banner"><h3>আইফোনে ইনস্টল করুন</h3><p class="mute">Safari-তে নিচের শেয়ার বোতাম (চারকোনা বাক্স থেকে তীর) চাপুন, তারপর ‘Add to Home Screen’ বা ‘হোম স্ক্রিনে যোগ করুন’। এরপর হোম স্ক্রিনের আইকন থেকে খুলবেন।</p><button data-a="noinst">বুঝেছি</button></div>`;
  return `<div class="card banner"><h3>অ্যাপ হিসেবে ইনস্টল করুন</h3><p class="mute">Chrome-এর ওপরের ⋮ মেনু চেপে ‘Install app’ বা ‘Add to Home screen’ বাছুন। এরপর হোম স্ক্রিনের আইকন থেকে খুলবেন।</p><button data-a="noinst">বুঝেছি</button></div>`;
 }
+const BK_DAYS = 3;
 function backupCard() {
- const used = S.tests.length || S.topics.some(t => t.status !== 'todo'), old = !S.lastBackup || diff(S.lastBackup, today()) >= 7;
- return used && old ? `<div class="card banner"><h3>ব্যাকআপ নিন</h3><p class="mute">${S.lastBackup ? `শেষ ব্যাকআপ ${nice(S.lastBackup)}।` : 'এখনো ব্যাকআপ নেওয়া হয়নি।'} ফোন বদলালে বা ব্রাউজারের ডেটা মুছলে ব্যাকআপ ফাইল দিয়েই সব ফেরত আনা যাবে।</p><div class="row"><button class="pri" data-a="share">ব্যাকআপ সেভ করুন</button></div></div>` : '';
+ const used = S.tests.length || S.topics.some(t => t.status !== 'todo'); if (!used) return '';
+ const age = S.lastBackup ? diff(S.lastBackup, today()) : null;
+ if (age !== null && age < BK_DAYS) return `<div class="card bkok"><div class="grow"><b>✓ ব্যাকআপ নেওয়া আছে</b><div class="mute">${age === 0 ? 'আজই' : bn(age) + ' দিন আগে'} সেভ করা হয়েছে</div></div><button data-a="share">আবার সেভ</button></div>`;
+ return `<div class="card banner bkbig"><h3>⚠ আপনার ডেটা ব্যাকআপ করুন</h3><p>${S.lastBackup ? `শেষ ব্যাকআপ ${bn(age)} দিন আগে।` : 'এখনো ব্যাকআপ নেওয়া হয়নি।'} একটি চাপ দিলেই ফাইল তৈরি হবে, সেটি <b>হোয়াটসঅ্যাপ বা গুগল ড্রাইভে</b> পাঠিয়ে রাখুন।</p><p class="mute">অ্যাপ মুছে আবার ইনস্টল করলে বা ফোন বদলালে ‘বিষয়’ ট্যাবে ‘ব্যাকআপ থেকে ফেরত আনুন’ চেপে ওই ফাইল বাছুন, আগের সব ডেটা ফিরে আসবে।</p><button class="pri big" data-a="share">এক চাপে ব্যাকআপ সেভ করুন</button></div>`;
 }
-function banners() { return installCard() || backupCard(); }
+function banners() { return installCard() + backupCard(); }
 function vToday() {
  const d = today(), di = dayIdx(d), { seq } = plan(), B = S.settings.blocks, log = S.log[d] || [];
  let h = banners();
@@ -213,7 +216,8 @@ function vToday() {
 }
 function vSetup() {
  const st = S.settings;
- return `<p class="mute">প্রতিটি বিষয়ে নিজের অবস্থা বাছুন। দুর্বল বিষয়ে রুটিনে বেশি সময় আসবে। সব পরে যেকোনো সময় বদলানো যাবে।</p>
+ return `<div class="card banner"><h3>আগে ব্যাকআপ নিয়েছিলেন?</h3><p class="mute">রিইনস্টল বা নতুন ফোনে এসে থাকলে ব্যাকআপ ফাইলটি দিন, আগের সব ডেটা ফিরে আসবে।</p><button class="pri" data-a="imp">ব্যাকআপ ফাইল থেকে ফেরত আনুন</button></div>
+ <p class="mute">নতুন হলে নিচে প্রতিটি বিষয়ে নিজের অবস্থা বাছুন। দুর্বল বিষয়ে রুটিনে বেশি সময় আসবে। সব পরে যেকোনো সময় বদলানো যাবে।</p>
  ${S.subjects.filter(s => s.on).map(s => `<div class="card"><h3>${esc(s.name)}</h3><div class="seg" role="group" aria-label="লেভেল" style="margin-top:8px">${Object.keys(LV).map(l => `<button data-a="lv" data-id="${s.id}" data-l="${l}" class="${s.level === l ? 'on' : ''}" aria-pressed="${s.level === l}">${LV[l]}</button>`).join('')}</div></div>`).join('')}
  <div class="card"><label for="sb">দিনে কয়টি ব্লক পড়বেন (প্রতি ব্লক ${bn(st.minutes)} মিনিট)</label><select id="sb" data-f="blocks">${[2, 3, 4, 5, 6].map(n => `<option value="${n}" ${n == st.blocks ? 'selected' : ''}>${bn(n)}</option>`).join('')}</select></div>
  <button class="pri" data-a="finish" style="width:100%">রুটিন বানান</button>`;
@@ -256,7 +260,7 @@ function vSubjects() {
   ${Object.keys(LV).map(l => `<div><label for="w${l}">${LV[l]}</label><input id="w${l}" type="number" step="0.1" inputmode="decimal" data-f="weight" data-l="${l}" value="${st.weights[l]}"></div>`).join('')}
   <div><label for="thm">মাঝারি শুরু (%)</label><input id="thm" type="number" inputmode="numeric" data-f="th" data-l="mid" value="${Math.round(st.th.mid * 100)}"></div>
   <div><label for="thg">ভালো শুরু (%)</label><input id="thg" type="number" inputmode="numeric" data-f="th" data-l="good" value="${Math.round(st.th.good * 100)}"></div></div></details>`;
- h += `<h2>ডেটা ও ব্যাকআপ</h2><div class="card"><p class="mute" style="margin-top:0">সব ডেটা শুধু এই ফোনের ব্রাউজারে থাকে, কোনো সার্ভারে যায় না। ${persisted === true ? 'ব্রাউজার ডেটা স্থায়ীভাবে রাখছে।' : persisted === false ? 'ব্রাউজার এখনো স্থায়ী রাখার অনুমতি দেয়নি, তাই নিয়মিত ব্যাকআপ নিন।' : ''} ${S.lastBackup ? 'শেষ ব্যাকআপ: ' + nice(S.lastBackup) + '।' : 'এখনো ব্যাকআপ নেওয়া হয়নি।'}</p>
+ h += `<h2>ডেটা ও ব্যাকআপ</h2><div class="card"><p class="mute" style="margin-top:0">সব ডেটা শুধু এই ফোনে থাকে, কোনো সার্ভারে যায় না। ফোন বদল বা রিইনস্টলের আগে ব্যাকআপ ফাইল হোয়াটসঅ্যাপ বা ড্রাইভে রাখুন, পরে ‘ব্যাকআপ থেকে ফেরত আনুন’ দিয়ে ফাইলটি বাছলেই সব ফিরবে। ${persisted === true ? 'ব্রাউজার ডেটা স্থায়ীভাবে রাখছে।' : persisted === false ? 'ব্রাউজার এখনো স্থায়ী রাখার অনুমতি দেয়নি, তাই নিয়মিত ব্যাকআপ নিন।' : ''} ${S.lastBackup ? 'শেষ ব্যাকআপ: ' + nice(S.lastBackup) + '।' : 'এখনো ব্যাকআপ নেওয়া হয়নি।'}</p>
   <div class="row"><button class="pri" data-a="share">ব্যাকআপ সেভ করুন</button><button data-a="dl">ফাইল নামান</button><button data-a="imp">ব্যাকআপ থেকে ফেরত আনুন</button></div></div>
   <button data-a="reset" style="width:100%;margin-top:6px">সব মুছে নতুন করে শুরু</button>
   ${standalone() ? '' : `<button data-a="showinst" style="width:100%;margin-top:6px">অ্যাপ হিসেবে ইনস্টল করার নিয়ম</button>`}
@@ -397,7 +401,7 @@ function download() {
 async function share() {
  const f = new File([blob()], fname(), { type: 'application/json' });
  if (navigator.canShare?.({ files: [f] })) {
-  try { await navigator.share({ files: [f], title: 'বিসিএস প্ল্যানার ব্যাকআপ' }); S.lastBackup = today(); save(); render(true); toast('ব্যাকআপ পাঠানো হয়েছে'); }
+  try { await navigator.share({ files: [f], title: 'বিসিএস প্ল্যানার ব্যাকআপ', text: 'বিসিএস প্ল্যানার ব্যাকআপ ফাইল (রিইনস্টলের পর এটি দিয়ে ডেটা ফেরত আনা যাবে)' }); S.lastBackup = today(); save(); render(true); toast('ব্যাকআপ পাঠানো হয়েছে'); }
   catch (e) { if (e.name !== 'AbortError') download(); }
  } else download();
 }
@@ -406,9 +410,10 @@ $('imp').addEventListener('change', async e => {
  try {
   const d = JSON.parse(await f.text());
   if (d.v !== 1 || !Array.isArray(d.subjects) || !Array.isArray(d.topics) || !Array.isArray(d.tests)) throw 0;
-  if (!confirm(`এই ব্যাকআপে ${d.tests.length}টি টেস্ট ও ${d.topics.filter(t => t.status === 'done').length}টি শেষ করা টপিক আছে। এখনকার সব ডেটা এটা দিয়ে বদলে যাবে। চালিয়ে যাবেন?`)) return;
-  const before = snapshot(); S = { ...fresh(), ...d, settings: { ...fresh().settings, ...d.settings } }; if (d.seedV !== 1) { delete S.seedV; seedInto(S); } save(); render();
-  toast('ব্যাকআপ থেকে সব ফেরত এসেছে', () => { S = JSON.parse(before); });
+  const used = S.tests.length || S.topics.some(t => t.status !== 'todo');
+  if (used && !confirm(`এই ব্যাকআপে ${d.tests.length}টি টেস্ট ও ${d.topics.filter(t => t.status === 'done').length}টি শেষ করা টপিক আছে। এখনকার সব ডেটা এটা দিয়ে বদলে যাবে। চালিয়ে যাবেন?`)) return;
+  const before = snapshot(); S = { ...fresh(), ...d, settings: { ...fresh().settings, ...d.settings }, onboarded: true, lastBackup: today() }; if (d.seedV !== 1) { delete S.seedV; seedInto(S); } save(); if (cur() === 'setup') location.hash = '#today'; else render();
+  toast(`ব্যাকআপ থেকে সব ফেরত এসেছে (${bn(d.tests.length)}টি টেস্ট, ${bn(d.topics.filter(t => t.status === 'done').length)}টি শেষ টপিক)`, () => { S = JSON.parse(before); });
  } catch { toast('ফাইলটি এই অ্যাপের ব্যাকআপ নয়'); }
 });
 

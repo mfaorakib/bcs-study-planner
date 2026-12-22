@@ -90,3 +90,9 @@ nav a.on{color:var(--pri);font-weight:700}
 .hrow h1{min-width:0}
 button.back{background:rgba(255,255,255,.16);border:0;color:inherit;width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;display:grid;place-items:center;flex:none}
 button.back:focus-visible{outline-color:#fff}
+
+.bkok{display:flex;align-items:center;gap:10px;border-left:5px solid var(--pri);padding:10px 14px}
+.bkok .grow{min-width:0}
+.bkbig{border-left-width:6px;padding:16px}
+.bkbig p{margin:6px 0}
+button.big{width:100%;min-height:52px;font-size:1.05rem;margin-top:8px}
