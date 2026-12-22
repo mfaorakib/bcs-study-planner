@@ -4,7 +4,7 @@ const KEY = 'bcsPlanner.v1';
 const LV = { weak: 'দুর্বল', mid: 'মাঝারি', good: 'ভালো' };
 const ST = { todo: 'শুরু হয়নি', doing: 'চলছে', done: 'শেষ' };
 const REV = [1, 3, 7, 21];
-const APPVER = '১.৪';
+const APPVER = '১.৫';
 const DAYS = ['শনি', 'রবি', 'সোম', 'মঙ্গল', 'বুধ', 'বৃহস্পতি'];
 const MON = ['জানু', 'ফেব্রু', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টে', 'অক্টো', 'নভে', 'ডিসে'];
 const PHASES = [['ভিত্তি', 1 / 3, 'গণিত, ইংরেজি গ্রামার ও বাংলা ব্যাকরণে জোর দিন'], ['পুরো সিলেবাস', 1 / 3, 'বাকি সব বিষয় শেষ করুন, সপ্তাহে ১টি টেস্ট'], ['রিভিশন', 1 / 6, 'সব টপিক দ্বিতীয়বার, সপ্তাহে ২টি টেস্ট'], ['ফাইনাল', 1 / 6, 'নতুন কিছু নয়, সপ্তাহে ৩-৪টি টেস্ট']];
@@ -166,7 +166,7 @@ const tag = l => `<span class="tag ${l}">${LV[l]}</span>`;
 function header(v) {
  const d = today(), di = dayIdx(d), done = (S.log[d] || []).length;
  const titles = { setup: 'শুরু করুন', today: 'আজকের পড়া', routine: 'সাপ্তাহিক রুটিন', subjects: 'বিষয় ও লেভেল', syllabus: 'সিলেবাস ও রিভিশন', tests: 'মডেল টেস্ট' };
- $('hd').innerHTML = `<h1>${titles[v]}</h1><p>${v === 'setup' ? 'এক মিনিটে আপনার রুটিন তৈরি' : esc(phase())}</p>` + (v === 'today' ? `<div class="stats">
+ $('hd').innerHTML = `<div class="hrow">${v === 'today' || v === 'setup' ? '' : '<button class="back" data-back aria-label="পেছনে যান"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>'}<h1>${titles[v]}</h1></div><p>${v === 'setup' ? 'এক মিনিটে আপনার রুটিন তৈরি' : esc(phase())}</p>` + (v === 'today' ? `<div class="stats">
   <div><b>${di < 0 ? 'টেস্ট' : bn(done) + '/' + bn(S.settings.blocks)}</b><span>${di < 0 ? 'আজ শুক্রবার' : 'আজ ব্লক শেষ'}</span></div>
   <div><b>${bn(streak())} দিন</b><span>টানা পড়া</span></div>
   <div><b>${bn(Math.round(progress() * 100))}%</b><span>সিলেবাস শেষ</span></div></div>` : '');
@@ -330,7 +330,15 @@ function render(keepScroll) {
  if (v === 'tests') { chartRO.disconnect(); chartRO.observe($('chart')); drawChart(); }
  if (keepScroll) scrollTo(0, y);
 }
-addEventListener('hashchange', () => { render(); scrollTo(0, 0); });
+// back button: go to the previous screen of the app, or home if there is none
+const trail = [location.hash || '#today'];
+addEventListener('hashchange', () => {
+ const h = location.hash || '#today';
+ if (trail.length > 1 && trail[trail.length - 2] === h) trail.pop(); else if (trail[trail.length - 1] !== h) trail.push(h);
+ if (!$('sheet').hidden) closeSheet();
+ render(); scrollTo(0, 0);
+});
+$('hd').addEventListener('click', e => { if (e.target.closest('[data-back]')) { if (trail.length > 1) history.back(); else location.hash = '#today'; } });
 
 // ---------- bottom sheet ----------
 let sheetCtx = null;

@@ -85,3 +85,8 @@ nav a.on{color:var(--pri);font-weight:700}
 .sub input[type=checkbox]{width:24px;height:24px;min-height:24px;flex:none;accent-color:var(--pri)}
 
 .topic>div:first-child{grid-row:1;grid-column:1}.topic>.row{grid-row:1;grid-column:2}.topic>.subs{grid-row:2;grid-column:1/-1}
+
+.hrow{display:flex;align-items:center;gap:8px;margin-left:-8px}
+.hrow h1{min-width:0}
+button.back{background:rgba(255,255,255,.16);border:0;color:inherit;width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;display:grid;place-items:center;flex:none}
+button.back:focus-visible{outline-color:#fff}
