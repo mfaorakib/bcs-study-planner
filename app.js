@@ -4,7 +4,7 @@ const KEY = 'bcsPlanner.v1';
 const LV = { weak: 'দুর্বল', mid: 'মাঝারি', good: 'ভালো' };
 const ST = { todo: 'শুরু হয়নি', doing: 'চলছে', done: 'শেষ' };
 const REV = [1, 3, 7, 21];
-const APPVER = '১.৩';
+const APPVER = '১.৪';
 const DAYS = ['শনি', 'রবি', 'সোম', 'মঙ্গল', 'বুধ', 'বৃহস্পতি'];
 const MON = ['জানু', 'ফেব্রু', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টে', 'অক্টো', 'নভে', 'ডিসে'];
 const PHASES = [['ভিত্তি', 1 / 3, 'গণিত, ইংরেজি গ্রামার ও বাংলা ব্যাকরণে জোর দিন'], ['পুরো সিলেবাস', 1 / 3, 'বাকি সব বিষয় শেষ করুন, সপ্তাহে ১টি টেস্ট'], ['রিভিশন', 1 / 6, 'সব টপিক দ্বিতীয়বার, সপ্তাহে ২টি টেস্ট'], ['ফাইনাল', 1 / 6, 'নতুন কিছু নয়, সপ্তাহে ৩-৪টি টেস্ট']];
@@ -36,6 +36,19 @@ const uid = () => Math.random().toString(36).slice(2, 9);
 const today = () => ymd(new Date());
 const dayIdx = s => ({ 6: 0, 0: 1, 1: 2, 2: 3, 3: 4, 4: 5, 5: -1 })[pd(s).getDay()];
 
+// attach ready-made subtopics (and the few topics the syllabus adds) once per install
+function seedInto(st) {
+ const list = window.SEED || {};
+ for (const sid in list) {
+  if (!st.subjects.some(x => x.id === sid)) continue;
+  for (const [name, names, isNew] of list[sid]) {
+   let t = st.topics.find(x => x.sid === sid && x.name === name);
+   if (!t && isNew) { t = { id: uid(), sid, name, status: 'todo', done: null, rev: 0 }; st.topics.push(t); }
+   if (t && !(t.subs && t.subs.length)) t.subs = names.map(n => ({ id: uid(), name: n, done: t.status === 'done' }));
+  }
+ }
+ st.seedV = 1;
+}
 function fresh() {
  const subjects = [], topics = [];
  DEF.forEach(([name, marks, target, t], i) => {
@@ -51,9 +64,13 @@ function fresh() {
   subjects, topics, tests: [], log: {}, draft: null
  };
 }
+function freshSeeded() {
+ const st = fresh(); seedInto(st); return st;
+}
 let S;
 try { S = JSON.parse(localStorage.getItem(KEY)); } catch { S = null; }
-if (!S || S.v !== 1 || !Array.isArray(S.subjects)) S = fresh();
+if (!S || S.v !== 1 || !Array.isArray(S.subjects)) S = freshSeeded();
+else if (S.seedV !== 1) { seedInto(S); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { } }
 
 let saveOk = true;
 function save() {
@@ -382,7 +399,7 @@ $('imp').addEventListener('change', async e => {
   const d = JSON.parse(await f.text());
   if (d.v !== 1 || !Array.isArray(d.subjects) || !Array.isArray(d.topics) || !Array.isArray(d.tests)) throw 0;
   if (!confirm(`এই ব্যাকআপে ${d.tests.length}টি টেস্ট ও ${d.topics.filter(t => t.status === 'done').length}টি শেষ করা টপিক আছে। এখনকার সব ডেটা এটা দিয়ে বদলে যাবে। চালিয়ে যাবেন?`)) return;
-  const before = snapshot(); S = { ...fresh(), ...d, settings: { ...fresh().settings, ...d.settings } }; save(); render();
+  const before = snapshot(); S = { ...fresh(), ...d, settings: { ...fresh().settings, ...d.settings } }; if (d.seedV !== 1) { delete S.seedV; seedInto(S); } save(); render();
   toast('ব্যাকআপ থেকে সব ফেরত এসেছে', () => { S = JSON.parse(before); });
  } catch { toast('ফাইলটি এই অ্যাপের ব্যাকআপ নয়'); }
 });
@@ -427,7 +444,7 @@ $('view').addEventListener('click', e => {
  else if (a === 'share') return share();
  else if (a === 'dl') return download();
  else if (a === 'imp') return $('imp').click();
- else if (a === 'reset') { if (!confirm('সব টেস্ট, অগ্রগতি ও সেটিং মুছে যাবে। আগে ব্যাকআপ নিয়েছেন?')) return; return undoable('সব মুছে নতুন করে শুরু হয়েছে', () => { S = fresh(); }); }
+ else if (a === 'reset') { if (!confirm('সব টেস্ট, অগ্রগতি ও সেটিং মুছে যাবে। আগে ব্যাকআপ নিয়েছেন?')) return; return undoable('সব মুছে নতুন করে শুরু হয়েছে', () => { S = freshSeeded(); }); }
  else if (a === 'deltest') { const t = S.tests.find(x => x.id === id); return undoable(`${nice(t.date)}-এর টেস্ট মুছে গেছে`, () => S.tests.splice(S.tests.indexOf(t), 1)); }
  else if (a === 'savetest') {
   const dr = S.draft, err = active().find(s => { const x = dr.scores[s.id]; return x && (+x.r || 0) + (+x.w || 0) > s.marks; });
